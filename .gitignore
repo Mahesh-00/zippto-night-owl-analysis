@@ -1,0 +1,32 @@
+# Python & Virtual Environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Secrets & Environment Variables
+.env
+.streamlit/secrets.toml
+
+# Raw & Processed Datasets (redistribution terms unclear; >50MB Git limits)
+data/raw/*.csv
+data/raw/*.json
+data/processed/*.csv
+data/processed/*.db
+data/processed/*.sqlite
+
+# IDE & OS Artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs & Temporary Files
+*.log
+tmp/
+scratch/

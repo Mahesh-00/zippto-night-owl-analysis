@@ -1,0 +1,8 @@
+step,issue,rows_affected,cleaning_method,rows_before,rows_after
+1,Mixed UTC and IST timestamps,102224,Converted legacy_pos ('Z' UTC) timestamps to Asia/Kolkata (+05:30) IST; preserved raw timestamp in created_at_raw.,340249,340249
+2,Inconsistent city spellings & trailing spaces,102359,"Mapped aliases (Bangalore/BLR/bengaluru -> Bengaluru, Bombay/mumbai -> Mumbai, Gurgaon/gurugram -> Gurugram, Hyd/hyderabad -> Hyderabad).",340249,340249
+3,Exact duplicate rows across all raw columns,1133,Removed exact duplicate rows keeping first occurrence.,340249,339116
+4,Non-exact duplicate order_ids (app vs legacy_pos / city variants),2569,Verified 0 business-field conflicts after IST + city normalisation; retained app over legacy_pos.,339116,336547
+5,"Test / QA orders (is_test == True, C_TEST_QA)",900,Excluded all test orders from analytical dataset.,336547,335647
+6,Negative refund rows mixed into orders table,10005,Separated REFUNDED rows (-R suffix) into clean_refunds.csv and linked refund_amount & is_refunded onto original orders.,335647,325642
+7,Missing promo_code and delivered_minutes on non-delivered orders,8661,Replaced missing promo_code with 'NONE'; preserved NaN in delivered_minutes for CANCELLED orders (never imputed 0).,325642,325642

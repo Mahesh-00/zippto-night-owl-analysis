@@ -1,0 +1,10 @@
+file_name,file_type,size_bytes,row_count,column_count,columns,purpose
+cost_rider_by_hour.csv,CSV,208,24,2,"hour, rider_cost_per_order",Lookup table of rider cost per order by hour of day (0-23 IST).
+cost_sheet.json,JSON,324,1,4,"gross_margin_on_goods, packaging_cost_per_order, night_store_cost_per_store_per_night_inr, notes","Configuration JSON with gross margin on goods, packaging cost, and night store cost."
+customers.csv,CSV,1172579,42000,3,"customer_id, city, signup_date",Dimension table of registered customers with home city and signup date.
+experiment_assignment.csv,CSV,1260629,42000,3,"customer_id, experiment_group, assigned_at",Experiment assignment table mapping customers to free_delivery vs control.
+orders.csv,CSV,36922116,340249,15,"order_id, customer_id, store_id, rider_id, city, created_at, source_system, status, gmv, discount, delivery_fee, promo_code, promised_minutes, delivered_minutes, is_test","Fact table containing order-level transactions, timestamps, financials, delivery times, and refund/test flags."
+questions.md,MD,1811,22,0,Markdown text,Official list of 12 business questions and metric definitions.
+README.md,MD,810,11,0,Markdown text,Dataset overview and release notes (v1.1).
+riders.csv,CSV,4094,240,2,"rider_id, city",Dimension table of delivery riders and their assigned city.
+stores.csv,CSV,628,28,3,"store_id, city, night_enabled",Dimension table of dark stores with city and night_enabled flag.

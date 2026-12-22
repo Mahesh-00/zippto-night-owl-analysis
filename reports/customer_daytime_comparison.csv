@@ -1,0 +1,3 @@
+segment,customers,avg_day_orders_per_customer,avg_day_gmv_per_customer,day_repeat_rate_pct
+Day-Only Customers (0 Night Orders),28612,3.9683000139801483,2283.5872535998883,80.14469453376206
+Night Customers (>=1 Night Order),8968,3.4391168599464765,1976.5446788581623,69.40231935771632

@@ -1,0 +1,7 @@
+scenario,night_orders,store_nights,orders_per_store_night,net_revenue_inr,total_cost_inr,contribution_margin_inr,cm_per_order_inr
+0. Actual Baseline (All 4 Cities),29343.0,896,32.75,3336581.57,3968095.0,-631513.43,-21.52
+1. +₹15 Delivery Fee (Flat),29343.0,896,32.75,3776726.57,3968095.0,-191368.43,-6.52
+2. Eliminate Night Discounts (-100%),29343.0,896,32.75,3406558.94,3968095.0,-561536.06,-19.14
+3. +50% Night Order Volume,44014.0,896,49.12,5004872.36,4921742.5,83129.86,1.89
+4. Operate Bengaluru & Mumbai Only,19043.0,448,42.51,2165957.7,2268195.0,-102237.3,-5.37
+5. Bengaluru & Mumbai + ₹15 Fee + 20% Volume Growth,22852.0,448,51.01,2941923.24,2515754.0,426169.24,18.65
