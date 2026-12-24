@@ -1,7 +1,7 @@
 # 🦉 Zippto Night Owl — Business Impact, Customer Behaviour & Unit Economics Analysis
 
 > **Decoding Midnight Demand. Measuring Business Impact.**  
-> *India AI Open Data Analyst (Gen AI) Project — End-to-End Python, MySQL 8, Statistical Experimentation, Forecasting & Enterprise Streamlit BI Platform*
+> *India AI Open Data Analyst (Gen AI) Project — End-to-End Python, MySQL, Statistical Experimentation, Forecasting & Enterprise Streamlit BI Platform*
 
 ---
 
@@ -16,7 +16,7 @@ Zippto is a 10-minute grocery delivery platform operating across **Bengaluru, Mu
 
 ## 2. Business Problem & Objectives
 1. Clean and reconcile 340,249 raw order records (mixed UTC/IST timestamps, duplicate `order_id`s, city aliases, QA test orders, and negative refund rows).
-2. Build a normalized **MySQL 8** relational database (`zippto_night_owl`) with strict PK/FK integrity.
+2. Build a normalized **MySQL** relational database (`zippto_night_owl`) with strict PK/FK integrity.
 3. Answer all **12 official business questions** in both SQL and Python.
 4. Model complete **unit economics** (including all **896** night-enabled store-nights, zero-order nights included) and break-even sensitivity.
 5. Evaluate the **42,000-user Free-Delivery A/B test** at the customer level with confidence intervals, significance tests, and weekly novelty-effect tracking.
@@ -33,7 +33,7 @@ Zippto is a 10-minute grocery delivery platform operating across **Bengaluru, Mu
 
 ## 4. Technologies Used
 - **Backend & Analytics**: Python 3.12, Pandas, NumPy, SciPy
-- **Database**: MySQL 8 (`mysql-connector-python`, SQLAlchemy `URL.create()`)
+- **Database**: MySQL Community Server - GPL `26.7.0` (`mysql-connector-python`, SQLAlchemy `URL.create()`)
 - **Frontend BI**: Streamlit, Plotly, Custom SaaS CSS
 - **Reporting & Testing**: ReportLab, Matplotlib, Pytest, Streamlit `AppTest`
 
@@ -55,7 +55,7 @@ Zippto is a 10-minute grocery delivery platform operating across **Bengaluru, Mu
 ---
 
 ## 6. MySQL Database Architecture (`sql/` & `src/database.py`)
-- **Database**: `zippto_night_owl` (MySQL `26.7.0`, port `3307`)
+- **Database**: `zippto_night_owl` (`MySQL Community Server - GPL`, version `26.7.0`, host `localhost`, port `3307`)
 - **8 Relational Tables**: `customers`, `stores`, `riders`, `experiment_assignments`, `cost_rider_by_hour`, `cost_sheet`, `orders`, `refunds`
 - **Integrity**: Verified **0 foreign-key orphans**, **100% PK uniqueness**, and exact refund reconciliation (**₹3,374,553.45** across `10,005` rows). See [reports/database_design.md](reports/database_design.md) and [reports/database_validation_report.md](reports/database_validation_report.md).
 

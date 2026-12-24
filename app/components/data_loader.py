@@ -13,10 +13,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import streamlit as st
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
 from app.components.ui import render_brand_sidebar, render_kpi_card  # noqa: F401
+from src.database import build_mysql_connect_args, resolve_tls_ca_file, validate_mysql_connection
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 RAW_DIR = BASE_DIR / "data" / "raw"
@@ -31,62 +32,143 @@ def inject_css() -> None:
         st.markdown(f"<style>{CSS_PATH.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
 
-def _get_mysql_creds() -> dict[str, str] | None:
-    """Read MySQL credentials from environment variables, st.secrets, or session_state."""
+def _read_secret_section(section: str) -> dict[str, Any] | None:
+    """Safely read a section from st.secrets without raising when secrets.toml is absent."""
+    try:
+        if section in st.secrets:
+            return dict(st.secrets[section])
+    except Exception:
+        pass
+    return None
+
+
+def _get_mysql_creds() -> dict[str, Any] | None:
+    """
+    Resolve database credentials with strict priority:
+    1. TiDB Cloud (st.secrets['tidb'] or TIDB_HOST/TIDB_USER/TIDB_PASSWORD env vars)
+    2. Local MySQL (MYSQL_* env vars or st.secrets['mysql'])
+    3. Interactive local MySQL sidebar password (st.session_state['mysql_password_input'])
+    """
+    # 1. TiDB Cloud priority
+    tidb_sec = _read_secret_section("tidb")
+    tidb_host = os.getenv("TIDB_HOST") or (tidb_sec.get("host") if tidb_sec else None)
+    tidb_user = os.getenv("TIDB_USER") or (tidb_sec.get("user") if tidb_sec else None)
+    tidb_pwd = os.getenv("TIDB_PASSWORD") or (tidb_sec.get("password") if tidb_sec else None)
+    if tidb_host and tidb_user and tidb_pwd is not None:
+        return {
+            "provider": "TiDB Cloud",
+            "host": str(tidb_host),
+            "port": str(os.getenv("TIDB_PORT") or (tidb_sec.get("port") if tidb_sec else "4000")),
+            "user": str(tidb_user),
+            "password": str(tidb_pwd),
+            "db": str(
+                os.getenv("TIDB_DB")
+                or (tidb_sec.get("database") if tidb_sec else None)
+                or "zippto_night_owl"
+            ),
+            "ssl_ca": os.getenv("TIDB_SSL_CA") or (tidb_sec.get("ssl_ca") if tidb_sec else None),
+            "ssl_ca_pem": os.getenv("TIDB_SSL_CA_PEM") or (tidb_sec.get("ssl_ca_pem") if tidb_sec else None),
+            "require_tls": True,
+        }
+
+    # 2. Local MySQL (env vars -> st.secrets['mysql'] -> sidebar session_state)
     host = os.getenv("MYSQL_HOST", "localhost")
     user = os.getenv("MYSQL_USER", "root")
     password = os.getenv("MYSQL_PASSWORD")
     port = os.getenv("MYSQL_PORT", "3307")
     db = os.getenv("MYSQL_DB", "zippto_night_owl")
+    ssl_ca = os.getenv("MYSQL_SSL_CA")
+    ssl_ca_pem = os.getenv("MYSQL_SSL_CA_PEM")
 
     if password is None:
-        try:
-            if "mysql" in st.secrets:
-                sec = st.secrets["mysql"]
-                host = sec.get("host", host)
-                user = sec.get("user", user)
-                password = sec.get("password")
-                port = str(sec.get("port", port))
-                db = sec.get("database", db)
-        except Exception:
-            pass
+        mysql_sec = _read_secret_section("mysql")
+        if mysql_sec:
+            host = str(mysql_sec.get("host", host))
+            user = str(mysql_sec.get("user", user))
+            password = mysql_sec.get("password")
+            port = str(mysql_sec.get("port", port))
+            db = str(mysql_sec.get("database", db))
+            ssl_ca = mysql_sec.get("ssl_ca", ssl_ca)
+            ssl_ca_pem = mysql_sec.get("ssl_ca_pem", ssl_ca_pem)
 
     if password is None:
         password = st.session_state.get("mysql_password_input")
 
     if host and user and password is not None:
-        return {"host": host, "user": user, "password": password, "port": port, "db": db}
+        return {
+            "provider": "MySQL",
+            "host": host,
+            "user": user,
+            "password": str(password),
+            "port": port,
+            "db": db,
+            "ssl_ca": ssl_ca,
+            "ssl_ca_pem": ssl_ca_pem,
+            "require_tls": False,
+        }
     return None
 
 
-@st.cache_data(ttl=3600, show_spinner="Loading Zippto Night Owl data from MySQL...")
-def _load_from_mysql(host: str, port: str, user: str, db: str, _password: str) -> dict[str, Any]:
-    """Load all analytical tables directly from MySQL Server."""
-    url = URL.create(
-        drivername="mysql+mysqlconnector",
-        username=user,
-        password=_password,
-        host=host,
-        port=int(port),
-        database=db,
-    )
-    eng = create_engine(url, pool_pre_ping=True)
-    orders = pd.read_sql("SELECT * FROM orders", eng)
-    stores = pd.read_sql("SELECT * FROM stores", eng)
-    exp = pd.read_sql("SELECT * FROM experiment_assignments", eng)
-    rider_cost = pd.read_sql("SELECT * FROM cost_rider_by_hour", eng).rename(
-        columns={"hour_ist": "order_hour_ist"}
-    )
-    cost_sheet = pd.read_sql("SELECT * FROM cost_sheet LIMIT 1", eng).iloc[0].to_dict()
-    eng.dispose()
-    return {
-        "orders": orders,
-        "stores": stores,
-        "exp": exp,
-        "rider_cost": rider_cost,
-        "cost_sheet": cost_sheet,
-        "active_source": f"MySQL ({host}:{port}/{db})",
-    }
+@st.cache_data(ttl=3600, show_spinner="Loading Zippto Night Owl data from database...")
+def _load_from_mysql(
+    host: str,
+    port: str,
+    user: str,
+    db: str,
+    _password: str,
+    ssl_ca: str | None = None,
+    _ssl_ca_pem: str | None = None,
+    provider: str = "MySQL",
+    require_tls: bool = False,
+) -> dict[str, Any]:
+    """Load all analytical tables directly from MySQL or TiDB Cloud."""
+    ca_path, is_temp_ca = resolve_tls_ca_file(ssl_ca=ssl_ca, ssl_ca_pem=_ssl_ca_pem)
+    if require_tls and not ca_path:
+        raise ValueError(
+            "TiDB Cloud requires TLS CA certificate verification. "
+            "Configure `ssl_ca` or `ssl_ca_pem` in st.secrets['tidb'] (or TIDB_SSL_CA / TIDB_SSL_CA_PEM)."
+        )
+
+    eng = None
+    try:
+        connect_args = build_mysql_connect_args(ca_path)
+        url = URL.create(
+            drivername="mysql+mysqlconnector",
+            username=user,
+            password=_password,
+            host=host,
+            port=int(port),
+            database=db,
+        )
+        eng = create_engine(url, pool_pre_ping=True, connect_args=connect_args)
+        validate_mysql_connection(
+            eng,
+            required_tables=("orders", "stores", "experiment_assignments", "cost_rider_by_hour", "cost_sheet"),
+        )
+        orders = pd.read_sql("SELECT * FROM orders", eng)
+        stores = pd.read_sql("SELECT * FROM stores", eng)
+        exp = pd.read_sql("SELECT * FROM experiment_assignments", eng)
+        rider_cost = pd.read_sql("SELECT * FROM cost_rider_by_hour", eng).rename(
+            columns={"hour_ist": "order_hour_ist"}
+        )
+        cost_sheet = pd.read_sql("SELECT * FROM cost_sheet LIMIT 1", eng).iloc[0].to_dict()
+        tls_tag = " [TLS]" if ca_path else ""
+        return {
+            "orders": orders,
+            "stores": stores,
+            "exp": exp,
+            "rider_cost": rider_cost,
+            "cost_sheet": cost_sheet,
+            "active_source": f"{provider} ({host}:{port}/{db}){tls_tag}",
+        }
+    finally:
+        if eng is not None:
+            eng.dispose()
+        if is_temp_ca and ca_path:
+            try:
+                Path(ca_path).unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 @st.cache_data(ttl=3600, show_spinner="Loading cloud deployment dataset...")
@@ -126,12 +208,22 @@ def load_core_data() -> dict[str, Any]:
     if creds is not None:
         try:
             raw = _load_from_mysql(
-                creds["host"], creds["port"], creds["user"], creds["db"], creds["password"]
+                creds["host"],
+                creds["port"],
+                creds["user"],
+                creds["db"],
+                creds["password"],
+                ssl_ca=creds.get("ssl_ca"),
+                _ssl_ca_pem=creds.get("ssl_ca_pem"),
+                provider=creds.get("provider", "MySQL"),
+                require_tls=bool(creds.get("require_tls", False)),
             )
         except Exception as exc:
+            provider = creds.get("provider", "MySQL")
             st.error(
-                f"Failed to connect to MySQL (`{creds['host']}:{creds['port']}/{creds['db']}`): {exc}\n\n"
-                "Silent SQLite fallback is disabled. Verify MySQL is running and credentials are correct."
+                f"Failed to connect to {provider} (`{creds['host']}:{creds['port']}/{creds['db']}`): {exc}\n\n"
+                "Silent fallback to CSV or SQLite is disabled. Verify the database is reachable, "
+                "TLS CA certificate configuration is valid, and credentials are correct."
             )
             st.stop()
     elif cloud_demo:

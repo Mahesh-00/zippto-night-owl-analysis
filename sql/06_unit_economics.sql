@@ -1,5 +1,5 @@
 -- =============================================================================
--- Zippto Night Owl - Phase 5: Detailed Unit Economics Analysis (MySQL 8)
+-- Zippto Night Owl - Phase 5: Detailed Unit Economics Analysis (MySQL)
 -- =============================================================================
 
 USE zippto_night_owl;

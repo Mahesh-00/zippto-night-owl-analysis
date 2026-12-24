@@ -61,7 +61,7 @@ All answers are computed from cleaned data (`DELIVERED` orders, IST timestamps, 
 
 ```sql
 -- =============================================================================
--- Zippto Night Owl - Phase 4: The 12 Business Questions (MySQL 8)
+-- Zippto Night Owl - Phase 4: The 12 Business Questions (MySQL)
 -- Definitions:
 --   Night = 00:00 to 04:00 IST (order_hour_ist IN (0, 1, 2, 3); is_night_order = 1)
 --   Day   = all other hours (is_night_order = 0)

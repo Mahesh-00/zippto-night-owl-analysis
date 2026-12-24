@@ -2,7 +2,7 @@
 Phase 3: Relational Database Loader & Validator for Zippto Night Owl.
 
 Supports:
-1. MySQL 8 (when MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD are configured).
+1. MySQL (verified on MySQL Community Server - GPL 26.7.0; when MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD are configured).
 2. Explicit SQLite fallback (data/processed/zippto_night_owl.db) for local/cloud demo
    when MySQL credentials are unavailable. Never switches silently: always logs and
    reports the active database engine.
@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,82 @@ REPORTS_DIR = BASE_DIR / "reports"
 SQLITE_PATH = PROCESSED_DIR / "zippto_night_owl.db"
 
 
+TIDB_DEFAULT_HOST = "gateway01.ap-southeast-1.prod.aws.tidbcloud.com"
+TIDB_DEFAULT_PORT = "4000"
+TIDB_DEFAULT_USER = "2GnEsjaDXuM82oX.root"
+TIDB_DEFAULT_DB = "sys"
+
+
+def resolve_tls_ca_file(
+    ssl_ca: str | None = None,
+    ssl_ca_pem: str | None = None,
+) -> tuple[str | None, bool]:
+    """
+    Resolve a TLS CA certificate path from a file path or inline PEM text.
+
+    Returns (resolved_path, is_temp_file). Caller must unlink temp files after use.
+    Never logs certificate contents.
+    """
+    if ssl_ca:
+        ca_path = Path(ssl_ca).expanduser().resolve()
+        if not ca_path.is_file():
+            raise FileNotFoundError(f"TLS CA certificate not found: {ca_path}")
+        return str(ca_path), False
+
+    if ssl_ca_pem and ssl_ca_pem.strip():
+        tmp = tempfile.NamedTemporaryFile(
+            mode="w",
+            suffix=".pem",
+            prefix="zippto_ca_",
+            delete=False,
+            encoding="utf-8",
+        )
+        try:
+            tmp.write(ssl_ca_pem.strip() + "\n")
+        finally:
+            tmp.close()
+        return tmp.name, True
+
+    return None, False
+
+
+def build_mysql_connect_args(ca_path: str | None = None) -> dict[str, Any]:
+    """Build mysql-connector-python TLS connect_args with cert and hostname verification."""
+    if not ca_path:
+        return {}
+    return {
+        "ssl_ca": ca_path,
+        "ssl_verify_cert": True,
+        "ssl_verify_identity": True,
+    }
+
+
+def validate_mysql_connection(
+    engine: Engine,
+    required_tables: tuple[str, ...] = (),
+) -> tuple[str, str]:
+    """Verify live MySQL/TiDB connectivity and optionally assert required tables exist."""
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT VERSION(), DATABASE()")).fetchone()
+        version = str(row[0]) if row and row[0] is not None else "unknown"
+        active_db = str(row[1]) if row and row[1] is not None else "unknown"
+
+        if required_tables:
+            existing_rows = conn.execute(
+                text(
+                    "SELECT TABLE_NAME FROM information_schema.TABLES "
+                    "WHERE TABLE_SCHEMA = DATABASE()"
+                )
+            ).fetchall()
+            existing = {str(r[0]) for r in existing_rows}
+            missing = [t for t in required_tables if t not in existing]
+            if missing:
+                raise RuntimeError(
+                    f"Database '{active_db}' is missing required tables: {', '.join(missing)}"
+                )
+    return version, active_db
+
+
 def get_database_engine(
     require_mysql: bool = False,
     host: str | None = None,
@@ -38,18 +115,23 @@ def get_database_engine(
     user: str | None = None,
     db_name: str | None = None,
     prompt_password: bool = False,
+    ssl_ca: str | None = None,
+    create_db_if_missing: bool = True,
+    password: str | None = None,
 ) -> tuple[Engine, str]:
     """
-    Create a SQLAlchemy engine for MySQL if credentials exist, else SQLite.
+    Create a SQLAlchemy engine for MySQL/TiDB if credentials exist, else SQLite.
 
     If require_mysql=True and credentials are missing or connection fails, raises RuntimeError
     instead of falling back to SQLite.
+    When ssl_ca is provided, enforces TLS certificate and hostname verification.
     """
     host = host or os.getenv("MYSQL_HOST")
     user = user or os.getenv("MYSQL_USER")
-    password = os.getenv("MYSQL_PASSWORD")
+    password = password if password is not None else os.getenv("MYSQL_PASSWORD")
     port = port or os.getenv("MYSQL_PORT", "3306")
     db_name = db_name or os.getenv("MYSQL_DB", "zippto_night_owl")
+    ssl_ca = ssl_ca or os.getenv("MYSQL_SSL_CA")
 
     if require_mysql and not (host and user):
         raise RuntimeError(
@@ -63,23 +145,27 @@ def get_database_engine(
 
     if host and user and password is not None:
         port_int = int(port)
-        # Ensure database exists first using URL.create() so special chars in password are safely escaped
-        base_url = URL.create(
-            drivername="mysql+mysqlconnector",
-            username=user,
-            password=password,
-            host=host,
-            port=port_int,
-        )
-        base_engine = create_engine(base_url, pool_pre_ping=True)
-        with base_engine.begin() as conn:
-            conn.execute(
-                text(
-                    f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
-                    "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-                )
+        ca_path, _ = resolve_tls_ca_file(ssl_ca=ssl_ca)
+        connect_args = build_mysql_connect_args(ca_path)
+
+        if create_db_if_missing:
+            # Ensure database exists first using URL.create() so special chars in password are safely escaped
+            base_url = URL.create(
+                drivername="mysql+mysqlconnector",
+                username=user,
+                password=password,
+                host=host,
+                port=port_int,
             )
-        base_engine.dispose()
+            base_engine = create_engine(base_url, pool_pre_ping=True, connect_args=connect_args)
+            with base_engine.begin() as conn:
+                conn.execute(
+                    text(
+                        f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
+                        "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+                    )
+                )
+            base_engine.dispose()
 
         url = URL.create(
             drivername="mysql+mysqlconnector",
@@ -89,8 +175,9 @@ def get_database_engine(
             port=port_int,
             database=db_name,
         )
-        engine = create_engine(url, pool_pre_ping=True)
-        backend = f"MySQL ({host}:{port_int}/{db_name})"
+        engine = create_engine(url, pool_pre_ping=True, connect_args=connect_args)
+        tls_label = " [TLS]" if ssl_ca else ""
+        backend = f"MySQL ({host}:{port_int}/{db_name}){tls_label}"
         logger.info("Active database backend: %s", backend)
         return engine, backend
 
@@ -432,6 +519,56 @@ def _write_validation_report(res: dict[str, Any]) -> None:
     logger.info("Saved reports/database_validation_report.md")
 
 
+def test_tidb_connection(
+    host: str = TIDB_DEFAULT_HOST,
+    port: str = TIDB_DEFAULT_PORT,
+    user: str = TIDB_DEFAULT_USER,
+    db_name: str = TIDB_DEFAULT_DB,
+    ssl_ca: str | None = None,
+) -> tuple[str, str]:
+    """
+    Test a read-only TLS connection to TiDB Cloud without creating or modifying any database/tables.
+
+    Prompts securely for the password via getpass if MYSQL_PASSWORD/TIDB_PASSWORD is not set.
+    Returns (server_version, active_database).
+    """
+    ca_path_str = ssl_ca or os.getenv("TIDB_SSL_CA") or os.getenv("MYSQL_SSL_CA")
+    if not ca_path_str:
+        raise RuntimeError(
+            "TLS CA certificate path is required for TiDB Cloud (--ssl-ca or TIDB_SSL_CA)."
+        )
+
+    prev_mysql_pwd = os.environ.get("MYSQL_PASSWORD")
+    tidb_pwd = os.getenv("TIDB_PASSWORD")
+    prompt_pwd = prev_mysql_pwd is None and tidb_pwd is None
+    if tidb_pwd is not None and prev_mysql_pwd is None:
+        os.environ["MYSQL_PASSWORD"] = tidb_pwd
+
+    try:
+        eng, bkend = get_database_engine(
+            require_mysql=True,
+            host=host,
+            port=port,
+            user=user,
+            db_name=db_name,
+            prompt_password=prompt_pwd,
+            ssl_ca=ca_path_str,
+            create_db_if_missing=False,
+        )
+        try:
+            with eng.connect() as conn:
+                row = conn.execute(text("SELECT VERSION(), DATABASE()")).fetchone()
+            version = str(row[0]) if row else "unknown"
+            active_db = str(row[1]) if row else "unknown"
+            print(f"TiDB Connection OK! Backend: {bkend} | VERSION(): {version} | DATABASE(): {active_db}")
+            return version, active_db
+        finally:
+            eng.dispose()
+    finally:
+        if tidb_pwd is not None and prev_mysql_pwd is None:
+            os.environ.pop("MYSQL_PASSWORD", None)
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -441,23 +578,40 @@ if __name__ == "__main__":
     parser.add_argument("--port", default=None, help="MySQL port (default: env MYSQL_PORT or 3306).")
     parser.add_argument("--user", default=None, help="MySQL user (default: env MYSQL_USER).")
     parser.add_argument("--db", default=None, help="MySQL database (default: env MYSQL_DB or zippto_night_owl).")
+    parser.add_argument("--ssl-ca", default=None, help="Path to TLS CA certificate PEM file (e.g. isrgrootx1.pem).")
     parser.add_argument("--prompt-password", action="store_true", help="Securely prompt for MySQL password.")
     parser.add_argument("--test-only", action="store_true", help="Test connection and print server version only.")
+    parser.add_argument(
+        "--test-tidb",
+        action="store_true",
+        help="Test TLS connection to TiDB Cloud (SELECT VERSION(), DATABASE()) without modifying any data.",
+    )
     args = parser.parse_args()
 
-    eng, bkend = get_database_engine(
-        require_mysql=args.mysql,
-        host=args.host,
-        port=args.port,
-        user=args.user,
-        db_name=args.db,
-        prompt_password=args.prompt_password,
-    )
-    if args.test_only:
-        with eng.connect() as conn:
-            ver = conn.execute(text("SELECT VERSION()")).scalar_one()
-        print(f"Connection OK! Backend: {bkend} | Server version: {ver}")
+    if args.test_tidb:
+        test_tidb_connection(
+            host=args.host or TIDB_DEFAULT_HOST,
+            port=args.port or TIDB_DEFAULT_PORT,
+            user=args.user or TIDB_DEFAULT_USER,
+            db_name=args.db or TIDB_DEFAULT_DB,
+            ssl_ca=args.ssl_ca,
+        )
     else:
-        load_all_tables(eng, bkend)
-        res = validate_database(eng, bkend)
-        print(json.dumps(res, indent=2))
+        eng, bkend = get_database_engine(
+            require_mysql=args.mysql,
+            host=args.host,
+            port=args.port,
+            user=args.user,
+            db_name=args.db,
+            prompt_password=args.prompt_password,
+            ssl_ca=args.ssl_ca,
+            create_db_if_missing=not args.test_only,
+        )
+        if args.test_only:
+            with eng.connect() as conn:
+                row = conn.execute(text("SELECT VERSION(), DATABASE()")).fetchone()
+            print(f"Connection OK! Backend: {bkend} | Server version: {row[0]} | Database: {row[1]}")
+        else:
+            load_all_tables(eng, bkend)
+            res = validate_database(eng, bkend)
+            print(json.dumps(res, indent=2))

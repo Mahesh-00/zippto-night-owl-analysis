@@ -3,7 +3,7 @@ pandas>=2.2.0
 numpy>=1.26.0
 scipy>=1.13.0
 
-# Database (MySQL 8 + SQLAlchemy)
+# Database (MySQL + SQLAlchemy)
 sqlalchemy>=2.0.30
 mysql-connector-python>=8.4.0
 

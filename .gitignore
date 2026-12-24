@@ -11,6 +11,7 @@ __pycache__/
 # Secrets & Environment Variables
 .env
 .streamlit/secrets.toml
+*.pem
 
 # Raw & Processed Datasets (redistribution terms unclear; >50MB Git limits)
 data/raw/*.csv

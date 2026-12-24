@@ -2,7 +2,7 @@
 
 ## 1. Database Overview
 - **Database Name**: `zippto_night_owl`
-- **Target RDBMS**: MySQL 8.0+ (`InnoDB`, `utf8mb4_unicode_ci`)
+- **Target RDBMS**: MySQL (verified on MySQL Community Server - GPL `26.7.0`; `InnoDB`, `utf8mb4_unicode_ci`)
 - **Explicit Local/Cloud Fallback**: SQLite (`data/processed/zippto_night_owl.db` with `PRAGMA foreign_keys = ON`) via `src/database.py` when MySQL credentials are not configured.
 
 ## 2. Entity-Relationship Diagram
@@ -96,7 +96,7 @@ erDiagram
 - Negative refund rows are stored separately in `refunds` (`10,005` rows) with a `UNIQUE` constraint on `order_id`, and `refund_amount` / `is_refunded` are linked to `orders` for convenient single-table queries without ever inflating or offsetting `gmv` rows.
 
 ## 5. Step-by-Step Execution in MySQL Workbench
-1. Open **MySQL Workbench** and connect to your local **MySQL Server 8** instance.
+1. Open **MySQL Workbench** and connect to your local **MySQL Server** instance (`localhost:3307`, verified on `26.7.0`).
 2. Open and execute `sql/01_create_database.sql` (creates `zippto_night_owl`).
 3. Open and execute `sql/02_create_tables.sql` (creates all 8 tables, PKs, FKs, checks, and indexes).
 4. **Data Import** (choose either Option A or Option B):

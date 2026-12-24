@@ -132,6 +132,6 @@ with col_b:
         "• <b>07 A/B Testing</b> — 42,000-user experiment, 95% CIs & novelty<br/>"
         "• <b>08 Demand Forecast</b> — Chronological validation & 4-week outlook<br/>"
         "• <b>09 Ask the Data</b> — Deterministic, verified Q&A assistant<br/>"
-        "• <b>10 SQL & Methodology</b> — Official IST definitions & MySQL 8 SQL<br/>"
+        "• <b>10 SQL & Methodology</b> — Official IST definitions & MySQL SQL<br/>"
         "• <b>11 Reports</b> — CFO Executive Memo PDF & Final Report PDF",
     )

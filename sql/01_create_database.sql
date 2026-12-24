@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Zippto Night Owl - Phase 3: Create Database
--- Target RDBMS: MySQL 8.0+
+-- Target RDBMS: MySQL (verified on MySQL Community Server - GPL 26.7.0)
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS zippto_night_owl

@@ -1,5 +1,5 @@
 -- =============================================================================
--- Zippto Night Owl - Phase 6: A/B Experiment Analysis (MySQL 8)
+-- Zippto Night Owl - Phase 6: A/B Experiment Analysis (MySQL)
 -- Randomisation unit: customer_id (assigned_users: free_delivery vs control)
 -- =============================================================================
 

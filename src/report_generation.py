@@ -169,7 +169,7 @@ def generate_final_report() -> Path:
     )
     story = [
         Paragraph("ZIPTTO NIGHT OWL — Business Impact, Customer Behaviour & Unit Economics Report", s["title"]),
-        Paragraph("India AI Open Data Analyst Project | MySQL 8 + Python + Statistical Analysis + Streamlit BI", s["subtitle"]),
+        Paragraph("India AI Open Data Analyst Project | MySQL + Python + Statistical Analysis + Streamlit BI", s["subtitle"]),
 
         Paragraph("1. Executive Summary", s["h2"]),
         Paragraph(
@@ -185,7 +185,7 @@ def generate_final_report() -> Path:
             "• Raw `orders.csv`: 340,249 rows → 3,702 duplicate rows removed (1,133 exact + 2,569 non-exact after UTC-to-IST "
             "conversion and city standardisation) → 900 unique test orders excluded → 10,005 refund rows (₹3,374,553.45) separated "
             "into `refunds` and linked 1:1 to `orders` → 325,642 base orders (316,981 DELIVERED, 8,661 CANCELLED).<br/>"
-            "• Loaded and validated in MySQL 26.7.0 (`localhost:3307/zippto_night_owl`) with 0 foreign-key orphans.",
+            "• Loaded and validated in MySQL Community Server - GPL 26.7.0 (`localhost:3307/zippto_night_owl`) with 0 foreign-key orphans.",
             s["body"],
         ),
 

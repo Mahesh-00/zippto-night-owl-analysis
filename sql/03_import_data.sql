@@ -1,5 +1,5 @@
 -- =============================================================================
--- Zippto Night Owl - Phase 3: Import Cleaned CSV Data into MySQL 8
+-- Zippto Night Owl - Phase 3: Import Cleaned CSV Data into MySQL
 -- Note: Enable local_infile on server/client if using LOAD DATA LOCAL INFILE,
 -- or run `python src/database.py` for automated loading.
 -- =============================================================================

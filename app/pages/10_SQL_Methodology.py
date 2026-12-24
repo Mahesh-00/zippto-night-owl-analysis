@@ -22,7 +22,7 @@ render_brand_sidebar(data["active_source"])
 
 render_page_header(
     "📐 SQL Queries & Analytical Methodology",
-    "Official IST definitions, cost_sheet.json formulas, and reproducible MySQL 8 SQL scripts.",
+    "Official IST definitions, cost_sheet.json formulas, and reproducible MySQL SQL scripts.",
     badge="Technical Documentation",
 )
 
