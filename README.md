@@ -1,7 +1,10 @@
 # 🦉 Zippto Night Owl — Business Impact, Customer Behaviour & Unit Economics Analysis
 
 > **Decoding Midnight Demand. Measuring Business Impact.**  
-> *India AI Open Data Analyst (Gen AI) Project — End-to-End Python, MySQL, Statistical Experimentation, Forecasting & Enterprise Streamlit BI Platform*
+> *India AI Open Data Analyst (Gen AI) Project — End-to-End Python, MySQL / TiDB Cloud, Statistical Experimentation, Forecasting & Enterprise Streamlit BI Platform*
+>
+> - **Live App**: [**Live Dashboard**](https://zippto-night-owl-analysis-xnffkw7pzbmqszrvm7ar3n.streamlit.app/)
+> - **Repository**: https://github.com/Mahesh-00/zippto-night-owl-analysis
 
 ---
 
@@ -54,10 +57,16 @@ Zippto is a 10-minute grocery delivery platform operating across **Bengaluru, Mu
 
 ---
 
-## 6. MySQL Database Architecture (`sql/` & `src/database.py`)
-- **Database**: `zippto_night_owl` (`MySQL Community Server - GPL`, version `26.7.0`, host `localhost`, port `3307`)
+## 6. Database Architecture: Local MySQL & TiDB Cloud (`sql/`, `src/database.py`, `src/migrate_to_tidb.py`)
+- **Local Database**: `zippto_night_owl` (`MySQL Community Server - GPL`, version `26.7.0`, host `localhost`, port `3307`)
 - **8 Relational Tables**: `customers`, `stores`, `riders`, `experiment_assignments`, `cost_rider_by_hour`, `cost_sheet`, `orders`, `refunds`
 - **Integrity**: Verified **0 foreign-key orphans**, **100% PK uniqueness**, and exact refund reconciliation (**₹3,374,553.45** across `10,005` rows). See [reports/database_design.md](reports/database_design.md) and [reports/database_validation_report.md](reports/database_validation_report.md).
+
+### TiDB Cloud Starter (Production Cloud Backend)
+- **Database**: TiDB Cloud Starter (`zippto_night_owl`, MySQL-compatible over port `4000`, `8.0.11-TiDB-v8.5.3-serverless`).
+- **TLS Security**: Enforces CA certificate and hostname verification (`ssl_verify_cert=True`, `ssl_verify_identity=True`) via `ssl_ca` (local `.pem` path) or `ssl_ca_pem` (inline PEM in Streamlit Cloud secrets).
+- **Migration**: `src/migrate_to_tidb.py` migrates all 8 tables (419,940 rows) from local MySQL to TiDB Cloud in parent-before-child order with batch streaming and post-migration validation.
+- **Credential Safety**: `st.secrets["tidb"]` (or `TIDB_*` environment variables) takes priority over local MySQL. Never commit `.env`, `.streamlit/secrets.toml`, `*.pem` certificates, or passwords to GitHub.
 
 ---
 
@@ -88,9 +97,34 @@ Zippto is a 10-minute grocery delivery platform operating across **Bengaluru, Mu
 
 ---
 
-## 8. Dashboard & Ask the Data Features
+## 8. Dashboard, Screenshots & Ask the Data Features
+- **Live Deployment**: [**Live Dashboard**](https://zippto-night-owl-analysis-xnffkw7pzbmqszrvm7ar3n.streamlit.app/)
 - **12-Page Enterprise SaaS Streamlit App**: Light canvas + Dark Navy sidebar + Teal/Emerald accents (`Executive Overview`, `Data Quality`, `Sales Analytics`, `Unit Economics`, `Customer Analytics`, `Delivery Performance`, `A/B Testing`, `Demand Forecast`, `Ask the Data`, `SQL & Methodology`, `Reports`).
 - **Ask the Data (`src/ask_data_engine.py`)**: Natural-language intent parser with strict Net Revenue vs Net GMV separation, 6 topic tabs, follow-up context (`What about Bengaluru?`, `Compare it with Mumbai.`), metadata strip, and out-of-scope protection.
+
+### Dashboard Screenshots
+
+#### Home
+![Home](docs/screenshots/01_Home.png)
+
+#### Unit Economics
+![Unit Economics](docs/screenshots/05_Unit_Economics.png)
+
+#### A/B Testing
+![A/B Testing](docs/screenshots/08_AB_Testing.png)
+
+#### Ask the Data
+![Ask the Data](docs/screenshots/10_%20Ask_the_Data.png)
+
+**Additional Dashboard Pages:**
+[Executive Overview](docs/screenshots/02_Executive_Overview.png) |
+[Data Quality](docs/screenshots/03_%20Data_Quality.png) |
+[Sales Analytics](docs/screenshots/04_Sales_Analytics.png) |
+[Customer Analytics](docs/screenshots/06_Customer_Analytics.png) |
+[Delivery Performance](docs/screenshots/07_Delivery_Performance.png) |
+[Demand Forecast](docs/screenshots/09_Demand_Forecast.png) |
+[SQL & Methodology](docs/screenshots/11_SQL.png) |
+[Reports](docs/screenshots/12_Reports.png)
 
 ---
 
@@ -114,7 +148,7 @@ zippto-night-owl/
 
 ---
 
-## 10. Installation & Local Execution
+## 10. Installation, Local Execution & Cloud Deployment
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
@@ -122,22 +156,29 @@ pip install -r requirements.txt
 ```
 1. Extract raw dataset files into `data/raw/`.
 2. Run cleaning: `python src/data_cleaning.py`
-3. Configure `.env` from `.env.example` and load MySQL:
+3. Configure `.env` from `.env.example` and load local MySQL:
    ```powershell
    python src/database.py --mysql --host localhost --port 3307 --user root --db zippto_night_owl --prompt-password
    ```
-4. Launch Dashboard (connects directly to MySQL):
+4. *(Optional)* Migrate all 8 tables from local MySQL to TiDB Cloud:
+   ```powershell
+   .venv\Scripts\python.exe src/migrate_to_tidb.py
+   ```
+5. Launch Dashboard locally (connects to TiDB Cloud if `TIDB_*` is set, otherwise local MySQL):
    ```powershell
    $env:MYSQL_HOST="localhost"; $env:MYSQL_PORT="3307"; $env:MYSQL_USER="root"; $env:MYSQL_DB="zippto_night_owl"
    $env:MYSQL_PASSWORD="<your_password>"
-   streamlit run app/Home.py
+   .venv\Scripts\python.exe -m streamlit run app/Home.py
    ```
+6. **Streamlit Community Cloud Deployment**:
+   - Deploy `app/Home.py` from `https://github.com/Mahesh-00/zippto-night-owl-analysis`.
+   - Add your `[tidb]` credentials and `ssl_ca_pem` (contents of `isrgrootx1.pem`) in **App Settings → Secrets**.
 
 ## 11. Testing
 ```powershell
-python -m pytest -v
+.venv\Scripts\python.exe -m pytest -v
 ```
-All **11 test functions** (data cleaning, 12 business questions, unit economics, A/B experiment, 34 Ask the Data NL/accuracy tests, and all 12 Streamlit `AppTest` pages) pass.
+All **20 tests** pass (data cleaning, 12 business questions, unit economics, A/B experiment, 34 Ask the Data NL/accuracy checks, all 12 Streamlit `AppTest` pages, and TiDB Cloud TLS/credential resolution tests).
 
 ---
 
@@ -145,4 +186,4 @@ All **11 test functions** (data cleaning, 12 business questions, unit economics,
 - **Recommendations**: (1) Continue night delivery selectively in **Bengaluru & Mumbai**; (2) Pause or consolidate **Hyderabad & Gurugram** (or restrict to 00:00–02:00 IST); (3) End blanket free delivery and test minimum-order thresholds (e.g., ≥₹599).
 - **Assumptions & Limitations**: Contribution margin excludes corporate overhead/marketing CAC; sensitivity scenarios are hypothetical projections; daytime customer comparisons reflect association rather than causation.
 
-**Author**: Mahesh (`GitHub: Mahesh-00`) — India AI Open Data Analyst Project.
+**Author**: Mahesh ([GitHub Repository](https://github.com/Mahesh-00/zippto-night-owl-analysis)) — India AI Open Data Analyst Project.
